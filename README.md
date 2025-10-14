@@ -9,6 +9,12 @@ Colocalization is used to verify whether two association signals - from GWAS and
 * R package coloc was used for colocalization. posterior probability PPH4 > 0.8 indicating same causal variant for two traits: GWAS and eQTL.
 
 
+
+## haplotype analysis
+Genetic Data: /mnt/archive/moba/geno/MobaPsychgenReleaseMarch23/MoBaPsychGen_v1/
+haplotype: rs72760655 and rs1469598
+
+
 @Xiaoping Wu
 
 2025-08-20

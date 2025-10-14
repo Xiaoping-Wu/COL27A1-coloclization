@@ -1,103 +1,136 @@
-rule tabix_eQTL_Catalog:
-	'Download summary stats from eQTL Catalog using tabix, for all variants in chromosome 9.'
-    'Select 150kb region abound SNP rs7023208, which has high LD with SNP rs72760655'
-	priority: 1
+## colocalization for COL27A1 ---------------------------
+## @Xiaoping WU
+## 2025-08-27
+
+
+## define the main directory
+#configfile: "workflow/config.yaml"
+workdir: "/mnt/scratch/xiaoping/COL27A1/"
+
+
+## define wildcards
+import pandas as pd
+
+# Read the manifest
+manifest="resources/eQTL_Catalogue_manifest.txt"
+eQTL_catalogue_file = pd.read_csv(manifest, sep='\t', header=0)
+
+# Create unique study names
+eQTL_catalogue_list = (eQTL_catalogue_file['study_label'] + '_' + eQTL_catalogue_file['quant_method'] + '_' + eQTL_catalogue_file['sample_group']).unique().tolist()
+
+
+
+## define target rules
+rule coloc_eqtl:
 	input:
-		'resources/eQTL_Catalogue_manifest.txt'
+		expand("results/colocalization/eQTL_catalogue/{eqtl_catalogue}_pph.tsv",eqtl_catalogue=eQTL_catalogue_list),
+		expand("results/colocalization/eQTL_catalogue/{eqtl_catalogue}_snp_level.tsv.gz",eqtl_catalogue=eQTL_catalogue_list)
+
+
+rule download:
+	input:
+		expand("results/eQTL_catalogue/temp/{eqtl_catalogue}_chr9.txt",eqtl_catalogue=eQTL_catalogue_list)
+
+
+## define rules
+
+## download eQTL data
+rule download_and_query_tabix:
+	input:
+		manifest="resources/eQTL_Catalogue_manifest.txt"
 	output:
-		temp('results/eQTL_catalogue/temp/{eqtl_catalogue}.txt')
-	threads: workflow.cores * 0.25
-	run:
-		d= pd.read_csv(input[0], sep= '\t', header= 0)
-		d['study']= d.study_label + '_' + d.quant_method + '_' + d.sample_group
-		d= d.loc[d.study == wildcards.eqtl_catalogue, :]
-		url= 'http://' + d.ftp_path.values[0].replace('ftp://', '')
-		time.sleep(2)
-		print('Downloading from the following url: ' + url)
-		shell("tabix {url} 9: > {output[0]}")
-		tbi= url.split('/')[-1] + '.tbi'
-		shell("rm {tbi}")
-
-
-rule format_eQTL_catalog:
-    'Format eQTL Catalogue data.'
-	priority: 10
-	input:
-        'results/eQTL_catalogue/temp/{eqtl_catalogue}.txt'
-    output:
-        'results/eQTL_catalogue/formatted/{eqtl_catalogue}.txt.gz'
-    run:
-                cols= ['molecular_trait_id', 'CHR', 'BP', 'ref', 'alt', 'variant', 'ma_samples', 'maf', 'pvalue', 'beta', 'se', 'type', 'ac', 'an', 'r2', 'molecular_trait_object_id', 'gene_id', 'median_tpm', 'rsid']
-            d= pd.read_csv(input[0], sep= '\t', header= None, names= cols)
-                d['ref']= np.where(d.ref.str.len() > d.alt.str.len(), 'I', d.ref)
-                d['alt']= np.where(d.ref.str.len() < d.alt.str.len(), 'I', d.alt)
-                d['ref']= np.where(d.alt== 'I', 'D', d.ref)
-                d['alt']= np.where(d.ref== 'I', 'D', d.alt)
-                d['beta']= np.where(d.ref> d.alt, -1 * d.beta, d.beta)
-                d.drop_duplicates(subset= ['rsid', 'gene_id'], inplace= True, keep= 'first')
-                d['N']= d.an / 2
-                d= d[['gene_id', 'rsid', 'BP', 'maf', 'N', 'ref', 'alt', 'pvalue', 'beta', 'se']]
-                d.to_csv(output[0], sep= '\t', header= True, index= False, compression= 'gzip')
-
-
-rule liftOver:
-	'LiftOver from hg19 to hg38 using UCSC liftOver.'
-	rule Osmolality_lifted_hg38:
-	input:
-		Rcode="workflow/scripts/liftover_to_hg38.R",
-		chain_path="resources/hg19ToHg38.over.chain.tab",
-		gwas="data/COL27A1_region.txt" 
-	output:
-		"results/d20230523/Bogers/Osmolality_lifted_to_hg38.tsv.gz"
-	log:
-		log="log/lifted_to_hg38.log"
-	threads: 1
-	resources:
-		mem_gb = 10,
-		runtime = "01:00:00"
+		"results/eQTL_catalogue/temp/{eqtl_catalogue}_chr9.txt"
 	params:
-		col_chr = "CHR",
-		col_pos = "GENPOS",
-		from_build = "hg19",
-		to_build = "hg38"
-	shell:
-		"Rscript --vanilla {input.Rcode} --chain_path {input.chain_path} "
-		"--input {input.gwas} --output {output} "
-		"--chr_column {params.col_chr} --pos_column {params.col_pos} "
-		"--from_build {params.from_build} --to_build {params.to_build} 2>&1 | tee {log.log}"
+		region="9:"  # region to query
+	log:
+		"log/download_{eqtl_catalogue}.log"
+	run:
+		import pandas as pd
+		import time
+		from snakemake.shell import shell
 
+		# Read manifest and select the file
+		d = pd.read_csv(input.manifest, sep='\t', header=0)
+		d['study'] = d.study_label + '_' + d.quant_method + '_' + d.sample_group
+		d = d.loc[d.study == wildcards.eqtl_catalogue, :]
+		if d.empty:
+			raise ValueError(f"No matching entry for {wildcards.eqtl_catalogue}")
+            
+		# Convert ftp -> http
+		url = 'https://' + d.ftp_path.values[0].replace('ftp://', '')
+		time.sleep(1)  # optional delay
+        
+		# Local paths
+		local_file = str(output[0]).replace("_chr9.txt", ".tsv.gz")
+		index_file = local_file + ".tbi"
 
-rule coloc_eQTL_catalog:
-        'Colocalization COL27A1_region with eQTL data form eQTL Catalogue.'
-        input:
-                gwas="results/d20230523/Bogers/Osmolality_lifted_to_hg38.tsv.gz",
-                eqtl="results/eQTL_catalogue/formatted/{eqtl_catalogue}.txt.gz"
-        output:
-                temp('results/eQTL_catalogue/temp/pph-{eqtl_catalogue}.txt'),
-                temp('results/eQTL_catalogue/temp/SNP-{eqtl_catalogue}.txt'),
-        conda:
-                'workflow/envs/coloc.yml'
-	threads: 4
-        script:
-                'workflow/scripts/coloc_eqtl.R'
-
-rule concat_eQTL_catalog_coloc_pph:
-	'concat results from Colocalization analysis with eQTL catalogue.'
+		# Download  desired region and save to output
+		print('Downloading from the following url: ' + url)
+		shell(f"tabix {url} {params.region} > {output[0]}")
+		tbi= url.split('/')[-1] + '.tbi'
+		shell(f"rm {tbi}")
+        
+ 
+    
+    
+## colocalization
+rule GTEx_eQTL_colocalization:
 	input:
-		expand('results/eQTL_catalogue/temp/pph-{eqtl_catalogue}.txt', eqtl_catalogue= eQTL_catalogue_conditions)
+		Rcode="workflow/scripts/coloc_eQTL.R",
+		gwas="data/COL27A1_region.txt",
+		eqtl="results/eQTL_catalogue/temp/{eqtl_catalogue}_chr9.txt"
+	params:
+		eqtl_data_from="{eqtl_catalogue}_chr9.txt"
 	output:
-		'results/eQTL_catalogue/pph_eqtl.txt'
+		pph="results/colocalization/eQTL_catalogue/{eqtl_catalogue}_pph.tsv",
+		snp_level="results/colocalization/eQTL_catalogue/{eqtl_catalogue}_snp_level.tsv.gz"
+	log:
+		log="log/coloc_{eqtl_catalogue}.log"
 	shell:
-		head -1 {input[0]} > {output[0]}
-		tail -n +2 -q {input} >> {output[0]}
+		"""
+		Rscript --vanilla {input.Rcode} \
+            		--gwas {input.gwas} \
+            	--eqtl {input.eqtl} \
+            	--eqtl_data_from {params.eqtl_data_from} \
+            	--pph {output.pph} \
+            	--snp_level {output.snp_level} \
+            	2>&1 | tee {log}
+		"""
+        
 
 
-rule concat_eQTL_catalog_coloc_results:
-        'concat results from Colocalization analysis with eQTL catalogue.'
+## summerize colocalization results
+rule summary_eqtl_coloc:
+	input:
+		files=expand("results/colocalization/eQTL_catalogue/{eqtl_catalogue}_pph.tsv",eqtl_catalogue=eQTL_catalogue_list)
+	output:
+		"results/colocalization/eQTL_catalogue_pph.tsv"
+	params:
+        	"results/colocalization/eQTL_catalogue"
+	log:
+		"log/coloc_eqtl_merge_filter.log"
+	shell:
+		"""
+		chmod +x ./workflow/scripts/coloc_eqtl_filter.sh
+		./workflow/scripts/coloc_eqtl_filter.sh {params} {output}  &> {log}
+		"""
+        
+#	script:
+#		"workflow/scripts/coloc_eqtl_merge_and_filter.py"
+#
+
+## summerize SNP-level posterior probability 
+rule summary_eqtl_coloc_snp_level:
         input:
-                expand('results/eQTL_catalogue/temp/SNP-{eqtl_catalogue}.txt', eqtl_catalogue= eQTL_catalogue_conditions)
+                files=expand("results/colocalization/eQTL_catalogue/{eqtl_catalogue}_snp_level.tsv.gz",eqtl_catalogue=eQTL_catalogue_list)
         output:
-                'results/eQTL_catalogue/SNP_eqtl.txt'
+                "results/colocalization/eQTL_catalogue_snp_level.tsv"
+        params:
+                "results/colocalization/eQTL_catalogue"
+        log:
+                "log/coloc_eqtl_merge_filter_snp_level.log"
         shell:
-                head -1 {input[0]} > {output[0]}
-                tail -n +2 -q {input} >> {output[0]}
+                """
+                chmod +x ./workflow/scripts/coloc_eqtl_filter_snp_level.sh
+                ./workflow/scripts/coloc_eqtl_filter_snp_level.sh {params} {output}  &> {log}
+                """
