@@ -18,7 +18,7 @@ code: coloc_eQTL.smk
 
 
 ### Second round 2061130
-GWAS summary statistics from meta analysis: /mnt/scratch/xiaoping/resource/GWAS_sumstats/Maternal_GWAMA_GAraw.txt.gz
+GWAS summary statistics from meta analysis: /mnt/scratch/xiaoping/resource/GWAS_sumstats/Maternal_GWAMA_GAraw.txt.gz based on Pol et al's paper:https://doi.org/10.1038/s41588-023-01343-9
 
 lead SNP here is: rs7023208
 
@@ -56,8 +56,15 @@ code: phased_haplotype_analysis.smk
 ## tissue and cell type expression 2026-12-08
 
 ### first round 2026/09
+Based on paper: https://doi.org/10.1038/s41586-026-10316-x
+
+
 
 ### second round 2026/12
+based on HPA, we got tissue expression level
+
+based on https://doi.org/10.1038/s41586-026-10316-x, we got pregnancy related cell type expression. First round plot didn't normalized correctly.
+
 plot_RNA_expression_HPA_and_singleCell.R
 
 RNA_expression_pseudobulk_20261208.R
