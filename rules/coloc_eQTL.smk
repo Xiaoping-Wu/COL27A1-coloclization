@@ -84,8 +84,6 @@ rule GTEx_eQTL_colocalization:
 	output:
 		pph="results/colocalization/eQTL_catalogue/{eqtl_catalogue}_pph.tsv",
 		snp_level="results/colocalization/eQTL_catalogue/{eqtl_catalogue}_snp_level.tsv.gz"
-	log:
-		log="log/coloc_{eqtl_catalogue}.log"
 	shell:
 		"""
 		Rscript --vanilla {input.Rcode} \
