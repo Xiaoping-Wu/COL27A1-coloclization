@@ -25,10 +25,10 @@ parsed_opts <- list(
 )
 
 if (interactive()) {
-  opt <- list(geno = "results/haplotype/rs72760655_rs1469598.tsv",
-              pheno="data/phe_mor.tsv",
-              cov="data/cov_mor.tsv",
-              effect="results/haplotype/effect.txt"
+  opt <- list(geno = "results/haplotype_GAnoMISDwMultiAncestry_mor/rs72760655_rs1469598.tsv",
+              pheno="data/phe_GAnoMISDwMultiAncestry_mor_mor.tsv",
+              cov="data/cov_GAnoMISDwMultiAncestry_mor_mor.tsv",
+              effect="results/haplotype_GAnoMISDwMultiAncestry_mor/effect.txt"
   )
 } else {
   opt <- parse_args(OptionParser(option_list = parsed_opts))

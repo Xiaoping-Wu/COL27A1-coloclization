@@ -35,8 +35,8 @@ paste tmp/$folder_name/merge1  tmp/$folder_name/tmp3 >${out_geno}.tsv
 
 
 ## check allele frequency
-plink2 --pfile $out_geno \
+plink2 --pfile tmp/$folder_name/geno \
   --keep tmp/$folder_name/keepid.txt \
   --freq 
   --out $out_geno
-rm -r tmp/$folder_name/
+#rm -r tmp/$folder_name/
